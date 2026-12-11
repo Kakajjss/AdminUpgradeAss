@@ -1,125 +1,982 @@
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("ReplicatedStorage")
-local HS = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+
 pcall(function() setthreadidentity(2) end)
 
-local LP = Players.LocalPlayer
-local PG = LP:WaitForChild("PlayerGui")
-if PG:FindFirstChild("SaturnUI") then PG.SaturnUI:Destroy() end
+local function makeStub()
+    local s
+    s = setmetatable({}, {
+        __index = function() return function() return s end end,
+        __call = function() return s end,
+        __newindex = function() end
+    })
+    return s
+end
 
-local CFG = {Partner = "singboo1", ID = 0}
-local ST = {Active = false, Trade = nil, Orig = {}, Spawned = {}, Inv = nil, PetQ = "", Flags = {M = false, N = false, F = false, R = false}}
-local HP = {"Bat Dragon", "Shadow Dragon", "Giraffe", "Frost Dragon", "Owl", "Parrot", "Crow", "Hedgehog", "Dalmatian", "Arctic Reindeer", "Turtle", "Kangaroo", "Evil Unicorn", "Blazing Lion", "Monkey King", "Flamingo"}
-local MP = {"Albino Monkey", "Blue Dog", "Pink Cat", "Elephant", "Lion", "Hyena", "Crocodile", "Llama", "Turkey", "Brown Bear", "Polar Bear"}
-local NICKS = {"Agusmareborn", "Kellyvault", "J3llynoah", "Rainbowriley321", "H3llSANG3LX", "Xcallmeholly", "Niniko_201999", "Hugso09", "bwpico", "Hugeinvestor", "Barborich2", "Bunzvii"}
+if hookfunction then
+    local origReq
+    origReq = hookfunction(require, function(mod, ...)
+        if typeof(mod) ~= "Instance" then return origReq(mod, ...) end
+        local ok, res = pcall(origReq, mod, ...)
+        if ok then return res end
+        pcall(setthreadidentity, 2)
+        local ok2, res2 = pcall(origReq, mod, ...)
+        pcall(setthreadidentity, 8)
+        return ok2 and res2 or makeStub()
+    end)
+end
 
-local C = {Bg = Color3.fromRGB(22, 22, 27), Inp = Color3.fromRGB(30, 30, 36), Purp = Color3.fromRGB(155, 65, 255), Sub = Color3.fromRGB(52, 52, 62), Wht = Color3.fromRGB(240, 240, 245), DGrn = Color3.fromRGB(18, 52, 34), BGrn = Color3.fromRGB(40, 195, 105), DRed = Color3.fromRGB(72, 22, 26), SRed = Color3.fromRGB(230, 70, 75), Blu = Color3.fromRGB(25, 135, 220), SBlu = Color3.fromRGB(75, 180, 255), FPurp = Color3.fromRGB(108, 42, 215), SPurp = Color3.fromRGB(165, 95, 255)}
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+if PlayerGui:FindFirstChild("SaturnUI") then PlayerGui.SaturnUI:Destroy() end
 
-local function mk(c, p, t) local o = Instance.new(c) if t then for k, v in pairs(t) do o[k] = v end end o.Parent = p return o end
-local function style(o, r, c) mk("UICorner", o, {CornerRadius = UDim.new(0, r)}) if c then mk("UIStroke", o, {Color = c, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}) end end
+local CONFIG = {
+    PartnerName = "singboo1", PartnerId = 0,
+    AcceptDelay = 0.5, ConfirmDelay = 0.5, Spectators = 5,
+    AutoSpec = true, AutoReactions = true,
+    AutoPartner = true, FriendVisual = true, AdminBadge = true,
+    BadgeImage = "rbxassetid://4184878149"
+}
 
-local Gui = mk("ScreenGui", PG, {Name = "SaturnUI", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999})
-local Main = mk("Frame", Gui, {Size = UDim2.new(0, 265, 0, 460), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Bg, BorderSizePixel = 0, Active = true})
-style(Main, 12, C.Purp)
-mk("UIScale", Main, {Scale = 0.85})
+local STATE = {
+    Active = false, Trade = nil, IsAddingItem = false,
+    PartnerBusy = false, Completing = false, OrigFuncs = {},
+    History = {}, HistoryIds = {}, SpawnedPets = {},
+    PartnerInv = nil, MegaConns = {}, MountedPet = nil,
+    PetQuery = "", SpecThread = nil, ReactThread = nil,
+    Flags = { M = false, N = false, F = false, R = false }
+}
 
-local Top = mk("Frame", Main, {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Active = true})
-mk("TextLabel", Top, {Size = UDim2.new(1, -64, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = "saturnsecho", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Active = false})
-local MinBtn = mk("TextButton", Top, {Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -58, 0, 5), BackgroundColor3 = C.Inp, Text = "—", TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12})
-style(MinBtn, 6, C.Purp)
-local CB = mk("TextButton", Top, {Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -30, 0, 5), BackgroundColor3 = C.DRed, Text = "X", TextColor3 = C.SRed, Font = Enum.Font.GothamBold, TextSize = 12})
-style(CB, 6, C.SRed)
-local OpenBtn = mk("TextButton", Gui, {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 12, 0.5, -22), BackgroundColor3 = C.Bg, Text = "S", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 18, Visible = false})
-style(OpenBtn, 22, C.Purp)
+local HIGH_TIER_PETS = {
+    "Bat Dragon", "Shadow Dragon", "Giraffe", "Frost Dragon",
+    "Owl", "Parrot", "Balloon Unicorn", "Crow",
+    "African Wild Dog", "Giant Panda", "Evil Unicorn", "Blazing Lion",
+    "Hedgehog", "Orchid Butterfly", "Diamond Butterfly", "Dalmatian",
+    "Arctic Reindeer", "Mini Pig", "Cow", "Strawberry Shortcake Bat Dragon",
+    "Chocolate Chip Bat Dragon", "Turtle", "Peppermint Penguin",
+    "Monkey King", "Flamingo", "Kangaroo"
+}
+
+local MID_TIER_PETS = {
+    "Albino Monkey", "Blue Dog", "Pink Cat", "Elephant", "Lion",
+    "Hyena", "Crocodile", "Shrew", "Meerkat", "Wild Boar",
+    "Brown Bear", "Polar Bear", "Llama", "Turkey", "Zombie Buffalo",
+    "Frost Fury", "Ghost Dragon", "Lavender Dragon", "Dancing Dragon",
+    "Vampire Dragon", "Undead Jousting Horse", "Caelum Cervi", "SSBD"
+}
+
+local PRESET_NICKS = {
+    "Agusmareborn", "Kellyvault", "J3llynoah", "Rainbowriley321", "Bobazmalibu",
+    "H3llSANG3LX", "Xcallmeholly", "Niniko_201999", "Hugso09", "ruthjavxn",
+    "bwpico", "Hugeinvestor", "Barborich2", "Bunzvii", "Qwrtylostaccount",
+    "Sparklingorangelol", "Tr3ndzyy", "Jellycmt", "Ex4clusiv3", "Killersana66",
+    "Chasedatfund", "Pukgames0", "Lathifcal", "Tadhghogan009", "Firefelineyt",
+    "Jasperisdic", "Coalberto", "Mouasx", "CodyPlays", "GustaboStraw",
+    "Mousey_321", "AuraBossFarms", "Track_T0R", "Moon_Shadow3A", "Textymax",
+    "Alisawants", "Colemule", "ColdShadow", "EvergreenPlane", "Elisacanlisten",
+    "Money_Money1000", "Mangowewuwu", "ChipsYdeutsch", "CheasyCheese",
+    "GusPlaysYou", "Miami_City", "ZodicolWantsPets", "Sillyoldgoose"
+}
+
+local C = {
+    Bg = Color3.fromRGB(22, 22, 27), Inp = Color3.fromRGB(30, 30, 36),
+    Blk = Color3.fromRGB(12, 12, 15), Purp = Color3.fromRGB(155, 65, 255),
+    Sub = Color3.fromRGB(52, 52, 62), Brt = Color3.fromRGB(170, 175, 185),
+    Wht = Color3.fromRGB(240, 240, 245), Lbl = Color3.fromRGB(165, 165, 175),
+    DGrn = Color3.fromRGB(18, 52, 34), BGrn = Color3.fromRGB(40, 195, 105),
+    DRed = Color3.fromRGB(72, 22, 26), MRed = Color3.fromRGB(115, 26, 30),
+    BRed = Color3.fromRGB(185, 42, 48), SRed = Color3.fromRGB(230, 70, 75),
+    Blu = Color3.fromRGB(25, 135, 220), SBlu = Color3.fromRGB(75, 180, 255),
+    FPurp = Color3.fromRGB(108, 42, 215), SPurp = Color3.fromRGB(165, 95, 255),
+    Cyan = Color3.fromRGB(45, 175, 245), Pink = Color3.fromRGB(225, 65, 105)
+}
+
+local function make(cls, parent, props)
+    local o = Instance.new(cls)
+    if props then for k, v in pairs(props) do o[k] = v end end
+    o.Parent = parent
+    return o
+end
+
+local function style(o, rad, col, th)
+    make("UICorner", o, { CornerRadius = UDim.new(0, rad) })
+    if col then
+        return make("UIStroke", o, { Color = col, Thickness = th or 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    end
+end
+
+local Gui = make("ScreenGui", PlayerGui, { Name = "SaturnUI", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999 })
+local Main = make("Frame", Gui, { Size = UDim2.new(0, 265, 0, 460), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Bg, BorderSizePixel = 0, Active = true })
+style(Main, 12, C.Purp, 1.8)
+make("UIScale", Main, { Scale = 0.85 })
+
+local TopBar = make("Frame", Main, { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Active = true })
+make("TextLabel", TopBar, { Size = UDim2.new(1, -64, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = "saturnsecho", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Active = false })
+local MinBtn = make("TextButton", TopBar, { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -58, 0, 5), BackgroundColor3 = C.Inp, Text = "—", TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12 })
+style(MinBtn, 6, C.Purp, 1.2)
+local CloseBtn = make("TextButton", TopBar, { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -30, 0, 5), BackgroundColor3 = C.DRed, Text = "X", TextColor3 = C.SRed, Font = Enum.Font.GothamBold, TextSize = 12 })
+style(CloseBtn, 6, C.SRed, 1.2)
+
+local OpenBtn = make("TextButton", Gui, { Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 12, 0.5, -22), BackgroundColor3 = C.Bg, Text = "S", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 18, Visible = false, Active = true })
+style(OpenBtn, 22, C.Purp, 2)
 MinBtn.MouseButton1Click:Connect(function() Main.Visible = false; OpenBtn.Visible = true end)
 OpenBtn.MouseButton1Click:Connect(function() Main.Visible = true; OpenBtn.Visible = false end)
-CB.MouseButton1Click:Connect(function() Gui:Destroy() end)
 
-local drag, dStart, sPos
-Top.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = true; dStart = i.Position; sPos = Main.Position; i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false end end) end end)
-Top.InputChanged:Connect(function(i) if drag and dStart and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then local d = i.Position - dStart Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end end)
-
-local TB = mk("Frame", Main, {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 34), BackgroundTransparency = 1})
-mk("UIListLayout", TB, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3)})
-local Pg, Tb = {}, {}
-local function st(n) for k, p in pairs(Pg) do p.Visible = (k == n) end for k, t in pairs(Tb) do t.Color = (k == n) and C.Purp or C.Sub end end
-for i, n in ipairs({"Трейд", "Питомцы", "Players", "Чат"}) do
-    local b = mk("TextButton", TB, {Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = C.Inp, Text = n, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10})
-    Tb[n] = style(b, 6, i == 1 and C.Purp or C.Sub)
-    local sc = mk("ScrollingFrame", Main, {Size = UDim2.new(1, -14, 1, -68), Position = UDim2.new(0, 7, 0, 64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Purp, AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = (i == 1)})
-    mk("UIListLayout", sc, {HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6)})
-    Pg[n] = sc
-    b.MouseButton1Click:Connect(function() st(n) end)
-end
-
-local F = require(RS:WaitForChild("Fsys"))
-local l = F.load
-local UI, CD, TU, IDB = l("UIManager"), l("ClientData"), l("TableUtil"), l("InventoryDB")
-local TA, BA, DA, HA = UI.apps.TradeApp, UI.apps.BackpackApp, UI.apps.DialogApp, UI.apps.HintApp
-
-local function SP(n) CFG.Partner = n ~= "" and n or "singboo1"; local ok, u = pcall(function() return Players:GetUserIdFromNameAsync(CFG.Partner) end); CFG.ID = (ok and u) or 12345 end
-local function FP(q) for i, p in pairs(IDB.pets or {}) do if p.name and p.name:lower():find(q:lower(), 1, true) then return i, p end end end
-local function AO(it) if not ST.Active or not ST.Trade or #ST.Trade.recipient_offer.items >= 18 then return end table.insert(ST.Trade.recipient_offer.items, TU.deep_copy(it)); ST.Trade.offer_version = ST.Trade.offer_version + 1; TA:_overwrite_local_trade_state(ST.Trade) end
-local function BI() local pM = {}; for i = 1, 20 do local pn = (i % 2 == 0) and HP[math.random(1, #HP)] or MP[math.random(1, #MP)]; local id = FP(pn); if id then local u = "P_" .. HS:GenerateGUID(false); pM[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end end ST.Inv = {pets = pM, food = {}, toys = {}, gifts = {}, transport = {}}; return ST.Inv end
-
-local RC = l("RouterClient"); local oG = RC.get
-RC.get = function(ep)
-    if ST.Active and type(ep) == "string" then
-        local lo = ep:lower()
-        if lo:find("view") or lo:find("inventory") then return {InvokeServer = function() local inv = ST.Inv or BI(); if TA.partner_inventory_pane then pcall(function() TA.partner_inventory_pane:set_inventory(inv) end) end return true, inv end, FireServer = function() local inv = ST.Inv or BI(); if TA.partner_inventory_pane then pcall(function() TA.partner_inventory_pane:set_inventory(inv) end) end end} end
-        if lo:find("suggest") or lo:find("request_item") then return {InvokeServer = function(_, i) if type(i) == "table" then AO(i) end return true end, FireServer = function(_, i) if type(i) == "table" then AO(i) end end} end
+-- ИСПРАВЛЕННОЕ ПЕРЕТАСКИВАНИЕ ДЛЯ ТЕЛЕФОНА
+local dragging, dragStart, startPos
+TopBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
     end
-    return oG(ep)
+end)
+TopBar.InputChanged:Connect(function(input)
+    if dragging and dragStart and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+local TabBar = make("Frame", Main, { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 34), BackgroundTransparency = 1 })
+make("UIListLayout", TabBar, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3) })
+
+local Pages, TabBtns = {}, {}
+local function switchTab(name)
+    for k, p in pairs(Pages) do p.Visible = (k == name) end
+    for k, st in pairs(TabBtns) do st.Color = (k == name) and C.Purp or C.Sub end
 end
 
-local function STrade()
-    if ST.Active then TA._decline_trade(TA) task.wait(0.2) end
-    SP(CFG.Partner); BI()
-    task.spawn(function()
-        local ok, res = pcall(function() return DA:dialog({text = CFG.Partner .. " sent you a trade request", left = "Decline", right = "Accept"}) end)
-        if ok and res == "Accept" then
-            ST.Active = true; ST.Trade = {trade_id = "M_" .. tick(), sender = LP, recipient = {Name = CFG.Partner, UserId = CFG.ID, ClassName = "Player"}, sender_offer = {items = {}, player_name = LP.Name, negotiated = false, confirmed = false}, recipient_offer = {items = {}, player_name = CFG.Partner, negotiated = false, confirmed = false}, current_stage = "negotiation", offer_version = 1, busy_indicators = {}, subscriber_count = 1}
-            TA:_overwrite_local_trade_state(ST.Trade); UI.set_app_visibility("TradeApp", true)
-            task.wait(0.05); pcall(function() TA:refresh_all() end); pcall(function() TA:_render_message_in_trade_chat(nil, "You are trading with " .. CFG.Partner .. ". Be careful!", true, true) end)
+for idx, name in ipairs({"Трейд", "Питомцы", "Players", "Чат"}) do
+    local b = make("TextButton", TabBar, { Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = C.Inp, Text = name, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10 })
+    TabBtns[name] = style(b, 6, idx == 1 and C.Purp or C.Sub, 1.2)
+    local sc = make("ScrollingFrame", Main, { Size = UDim2.new(1, -14, 1, -68), Position = UDim2.new(0, 7, 0, 64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Purp, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = (idx == 1) })
+    make("UIListLayout", sc, { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6) })
+    make("UIPadding", sc, { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 12) })
+    Pages[name] = sc
+    b.MouseButton1Click:Connect(function() switchTab(name) end)
+end
+
+local Fsys = require(ReplicatedStorage:WaitForChild("Fsys"))
+local load = Fsys.load
+local UIManager, ClientData, TableUtil, InventoryDB = load("UIManager"), load("ClientData"), load("TableUtil"), load("InventoryDB")
+local TradeApp, TradeHistoryApp, BackpackApp, DialogApp, HintApp = UIManager.apps.TradeApp, UIManager.apps.TradeHistoryApp, UIManager.apps.BackpackApp, UIManager.apps.DialogApp, UIManager.apps.HintApp
+local PetRigs = nil; pcall(function() PetRigs = load("new:PetRigs") end)
+
+local MockPartner = setmetatable({
+    Name = CONFIG.PartnerName, DisplayName = CONFIG.PartnerName, UserId = CONFIG.PartnerId, ClassName = "Player"
+}, {
+    __index = function(t, k)
+        if k == "Name" or k == "DisplayName" then return CONFIG.PartnerName end
+        if k == "UserId" then return CONFIG.PartnerId end
+        if k == "Parent" then return Players end
+        if k == "IsA" then return function(_, c) return c == "Player" or c == "Instance" end end
+        return rawget(t, k)
+    end,
+    __tostring = function() return CONFIG.PartnerName end,
+    __eq = function(a, b)
+        local ok, uid = pcall(function() return b.UserId end)
+        return ok and uid == CONFIG.PartnerId
+    end
+})
+
+local partnerBoxRef = nil
+local function setPartner(name, updateBox)
+    CONFIG.PartnerName = (name and name:gsub("%s+", "") ~= "") and name or "singboo1"
+    if updateBox and partnerBoxRef then partnerBoxRef.Text = CONFIG.PartnerName end
+    local ok, uid = pcall(function() return Players:GetUserIdFromNameAsync(CONFIG.PartnerName) end)
+    CONFIG.PartnerId = (ok and uid) or math.random(100000, 9999999)
+end
+
+local function applyFriendHighlight(en)
+    pcall(function()
+        local nf = PlayerGui.TradeApp.Frame.NegotiationFrame
+        nf.FriendHighlight.Visible = en
+        nf.FriendBorder.Visible = en
+        local pf = nf.Header.PartnerFrame
+        local nl = pf:FindFirstChild("NameLabel")
+        if nl then
+            nl.Visible = true
+            nl.TextTransparency = 0
+            nl.TextColor3 = Color3.new(1, 1, 1)
+            nl.ZIndex = 10
+            if STATE.Active then nl.Text = CONFIG.PartnerName end
+            local fl = nl:FindFirstChild("FriendLabel")
+            if fl then fl.Visible = en; fl.ZIndex = 10 end
+        end
+        local ic = pf:FindFirstChild("Icon")
+        if ic then
+            ic.Visible = en
+            ic.Image = "rbxassetid://84667805159408"
+            ic.ZIndex = 10
         end
     end)
 end
 
-for k, v in pairs(TA) do if type(v) == "function" then ST.Orig[k] = v end end
-TA._get_local_trade_state = function(s) if ST.Active and ST.Trade then return ST.Trade end return ST.Orig._get_local_trade_state(s) end
-TA._get_my_player = function(s) if ST.Active then return LP end return ST.Orig._get_my_player(s) end
-TA._get_partner = function(s) if ST.Active and ST.Trade then return ST.Trade.recipient end return ST.Orig._get_partner(s) end
-TA._get_my_offer = function(s) if ST.Active and ST.Trade then return ST.Trade.sender_offer, "sender_offer" end return ST.Orig._get_my_offer(s) end
-TA._get_partner_offer = function(s) if ST.Active and ST.Trade then return ST.Trade.recipient_offer, "recipient_offer" end return ST.Orig._get_partner_offer(s) end
-TA._overwrite_local_trade_state = function(s, t) if ST.Active then ST.Trade = t; s.local_trade_state = t; if s.refresh_all then pcall(function() s:refresh_all() end) end else return ST.Orig._overwrite_local_trade_state(s, t) end end
-TA._decline_trade = function(s) if ST.Active then ST.Active = false; ST.Trade = nil; UI.set_app_visibility("TradeApp", false) else return ST.Orig._decline_trade(s) end end
-TA._on_accept_pressed = function(s) if not ST.Active then return ST.Orig._on_accept_pressed(s) end ST.Trade.current_stage = "confirmation"; ST.Trade.offer_version = ST.Trade.offer_version + 1; TA:_overwrite_local_trade_state(ST.Trade) end
+local function findPetByName(q)
+    if not q then return nil, nil end
+    local clean = q:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if clean == "" then return nil, nil end
+    for id, it in pairs(InventoryDB.pets or {}) do if it.name and it.name:lower() == clean then return id, it end end
+    for id, it in pairs(InventoryDB.pets or {}) do if it.name and it.name:lower():find(clean, 1, true) then return id, it end end
+    return nil, nil
+end
 
-local function AI(p, lt, cb) local r = mk("Frame", p, {Size = UDim2.new(1, -4, 0, 40), BackgroundTransparency = 1}) mk("TextLabel", r, {Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = lt, TextColor3 = Color3.fromRGB(165, 165, 175), Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}) local b = mk("TextBox", r, {Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 0, 15), BackgroundColor3 = C.Inp, Text = "", TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11, ClearTextOnFocus = false}) style(b, 6, C.Sub); b:GetPropertyChangedSignal("Text"):Connect(function() cb(b.Text) end); return b end
-local function AB(p, t, bg, cb) local b = mk("TextButton", p, {Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = bg, Text = t, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11}) style(b, 8, C.Sub); b.MouseButton1Click:Connect(cb); return b end
-local function AD(p, t1, b1, c1, t2, b2, c2) local r = mk("Frame", p, {Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1}) local bt1 = mk("TextButton", r, {Size = UDim2.new(0.5, -2, 1, 0), BackgroundColor3 = b1, Text = t1, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10}) local bt2 = mk("TextButton", r, {Size = UDim2.new(0.5, -2, 1, 0), Position = UDim2.new(0.5, 2, 0, 0), BackgroundColor3 = b2, Text = t2, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10}) style(bt1, 8, C.Sub); style(bt2, 8, C.Sub); bt1.MouseButton1Click:Connect(c1); bt2.MouseButton1Click:Connect(c2) end
+local function applyNeonVisuals(model, kindId, props, uid)
+    if not PetRigs then return end
+    local petDb = InventoryDB.pets and InventoryDB.pets[kindId]
+    if not petDb or not petDb.neon_parts then return end
+    local mi = model:FindFirstChild("PetModel") or model
+    if props.mega_neon then
+        local hue = 0
+        local conn
+        conn = RunService.Heartbeat:Connect(function(dt)
+            if not model.Parent then conn:Disconnect(); STATE.MegaConns[uid] = nil; return end
+            hue = (hue + dt * 0.35) % 1
+            for partName in pairs(petDb.neon_parts) do
+                pcall(function()
+                    local p = PetRigs.get(mi).get_geo_part(mi, partName)
+                    if p then p.Material = Enum.Material.Neon; p.Color = Color3.fromHSV(hue, 1, 1) end
+                end)
+            end
+        end)
+        STATE.MegaConns[uid] = conn
+    elseif props.neon then
+        for partName, cfg in pairs(petDb.neon_parts) do
+            pcall(function()
+                local p = PetRigs.get(mi).get_geo_part(mi, partName)
+                if p then p.Material = Enum.Material.Neon; if cfg.Color then p.Color = cfg.Color end end
+            end)
+        end
+    end
+end
 
-local P1 = Pg["Трейд"]
-local pBox = AI(P1, "Partner", function(t) SP(t) end)
-AB(P1, "Start Trade", C.DGrn, STrade)
-AB(P1, "View Inv", C.Blu, function() if ST.Active then local ok, pick = pcall(function() return BA:pick_item({custom_inventory = ST.Inv or BI(), allow_callback = function() return true end}) end) if ok and pick and ST.Active then AO(pick) end end end)
-AD(P1, "Partner Accept", C.DGrn, function() if ST.Active then ST.Trade.recipient_offer.negotiated = true; ST.Trade.recipient_offer.confirmed = true; TA:_overwrite_local_trade_state(ST.Trade) end end, "Decline", C.DRed, function() TA._decline_trade(TA) end)
-AB(P1, "Cancel Trade", C.DRed, function() TA._decline_trade(TA) end)
+local newnessCounter = 990000
+local function spawnPetToInventory(kindId, props, skipRefresh)
+    local uid = HttpService:GenerateGUID(false)
+    local kd = load("KindDB") and load("KindDB")[kindId]; if not kd then return end
+    props = props or {}; props.age = props.age or 6; props.xp = 0; props.rp_name = ""
+    newnessCounter = newnessCounter - 1
+    local itemData = { unique = uid, category = "pets", id = kindId, kind = kd.kind or kindId, newness_order = newnessCounter, properties = props }
+    pcall(function() setthreadidentity(2) end)
+    local inv = ClientData.get("inventory"); if inv and inv.pets then inv.pets[uid] = itemData end
+    pcall(function() setthreadidentity(8) end)
+    STATE.SpawnedPets[uid] = { data = itemData, model = nil }
+    if not skipRefresh then task.defer(function() pcall(function() BackpackApp:refresh_rendered_items() end) end) end
+end
 
-local P2 = Pg["Питомцы"]
-AI(P2, "Pet Name", function(t) ST.PetQ = t end)
-local fr = mk("Frame", P2, {Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1})
-mk("UIListLayout", fr, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4)})
-for _, dt in ipairs({{"M", C.Purp}, {"N", C.BGrn}, {"F", C.Blu}, {"R", C.SRed}}) do local k, cl = unpack(dt) local b = mk("TextButton", fr, {Size = UDim2.new(0.25, -2, 1, 0), BackgroundColor3 = Color3.fromRGB(12, 12, 15), Text = k, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12}) style(b, 8, cl) b.MouseButton1Click:Connect(function() ST.Flags[k] = not ST.Flags[k] b.BackgroundColor3 = ST.Flags[k] and cl or Color3.fromRGB(12, 12, 15) end) end
-AD(P2, "Добавить", C.Blu, function() local id = FP(ST.PetQ or "Bat Dragon") if id and ST.Active then AO({category = "pets", kind = id, unique = HS:GenerateGUID(), properties = {age = 6}}) end end, "Удалить", C.DRed, function() if ST.Active and #ST.Trade.recipient_offer.items > 0 then table.remove(ST.Trade.recipient_offer.items) TA:_overwrite_local_trade_state(ST.Trade) end end)
-AB(P2, "Спавн в инвентарь", C.FPurp, function() local id = FP(ST.PetQ or "Bat Dragon") if id then local u = HS:GenerateGUID(false); pcall(function() setthreadidentity(2) end); local inv = CD.get("inventory"); if inv and inv.pets then inv.pets[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end; pcall(function() setthreadidentity(8) end); pcall(function() BA:refresh_rendered_items() end) end end)
-AB(P2, "Add High Tier INV", C.DGrn, function() for _, pn in ipairs(HP) do local id = FP(pn) if id then local u = HS:GenerateGUID(false); pcall(function() setthreadidentity(2) end); local inv = CD.get("inventory"); if inv and inv.pets then inv.pets[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end; pcall(function() setthreadidentity(8) end) end end pcall(function() BA:refresh_rendered_items() end) end)
+local function spawnAllHighTiersToInventory()
+    task.spawn(function()
+        if HintApp then pcall(function() HintApp:hint({ text = "Spawning all High Tier variants...", length = 3 }) end) end
+        local variants = {
+            { mega_neon = true, neon = false, flyable = true, rideable = true },
+            { mega_neon = false, neon = true, flyable = true, rideable = true },
+            { mega_neon = false, neon = false, flyable = true, rideable = true },
+            { mega_neon = false, neon = false, flyable = true, rideable = false },
+            { mega_neon = false, neon = false, flyable = false, rideable = true },
+            { mega_neon = false, neon = false, flyable = false, rideable = false }
+        }
+        local count = 0
+        for _, petName in ipairs(HIGH_TIER_PETS) do
+            local kindId = findPetByName(petName)
+            if kindId then
+                for _, v in ipairs(variants) do spawnPetToInventory(kindId, table.clone(v), true); count = count + 1 end
+            end
+        end
+        pcall(function() BackpackApp:refresh_rendered_items() end)
+        if HintApp then pcall(function() HintApp:hint({ text = "Spawned " .. count .. " High Tier pets!", length = 4 }) end) end
+    end)
+end
 
-local P3 = Pg["Players"]
-local function RB() for _, ch in ipairs(P3:GetChildren()) do if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end mk("TextLabel", P3, {Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Сервер —", TextColor3 = C.BGrn, Font = Enum.Font.GothamBold, TextSize = 10}) for _, pl in ipairs(Players:GetPlayers()) do if pl ~= LP then AB(P3, pl.Name, C.Inp, function() SP(pl.Name); pBox.Text = pl.Name; st("Трейд") end) end end mk("TextLabel", P3, {Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Рандом —", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 10}) for _, n in ipairs(NICKS) do AB(P3, n, C.Inp, function() SP(n); pBox.Text = n; st("Трейд") end) end end
-RB(); Players.PlayerAdded:Connect(RB); Players.PlayerRemoving:Connect(RB)
+local function buildPartnerInventory()
+    local petsMap = {}
+    local pool = {}
+    for _, n in ipairs(HIGH_TIER_PETS) do table.insert(pool, n) end
+    for _, n in ipairs(MID_TIER_PETS) do table.insert(pool, n) end
+    local rarities = {
+        { mega_neon = true, neon = false, flyable = true, rideable = true },
+        { mega_neon = false, neon = true, flyable = true, rideable = true },
+        { mega_neon = false, neon = false, flyable = true, rideable = true },
+        { mega_neon = false, neon = false, flyable = true, rideable = false },
+        { mega_neon = false, neon = false, flyable = false, rideable = true }
+    }
+    local ord = 990000
+    for _ = 1, 28 do
+        local pName = pool[math.random(1, #pool)]
+        local kindId = findPetByName(pName)
+        if kindId then
+            local uid = "PARTNER_" .. HttpService:GenerateGUID(false)
+            local kd = load("KindDB") and load("KindDB")[kindId]
+            local pr = table.clone(rarities[math.random(1, #rarities)])
+            pr.age = 6; pr.xp = 0; pr.rp_name = ""
+            ord = ord - 1
+            petsMap[uid] = {
+                unique = uid, category = "pets", id = kindId,
+                kind = (kd and kd.kind) or kindId,
+                newness_order = ord, properties = pr
+            }
+        end
+    end
+    STATE.PartnerInv = { pets = petsMap, food = {}, toys = {}, gifts = {}, transport = {}, pet_accessories = {}, strollers = {}, stickers = {} }
+    return STATE.PartnerInv
+end
 
-local P4 = Pg["Чат"]
-AD(P4, "React (1x)", C.FPurp, function() if ST.Active then pcall(function() TA.spectate_reaction_player:play_reaction("rbxassetid://6987020810") end) end end, "Spam (5x)", C.Blu, function() if ST.Active then task.spawn(function() for i = 1, 5 do pcall(function() TA.spectate_reaction_player:play_reaction("rbxassetid://6987020810") end) task.wait(0.2) end end) end end)
-AB(P4, "Chat: Let's trade!", C.Inp, function() if ST.Active then pcall(function() TA:_render_message_in_trade_chat({Name = CFG.Partner, UserId = CFG.ID}, "Let's trade!", true) end) end end)
+local function addItemDirectlyToPartnerOffer(itemObj)
+    if not STATE.Active or not STATE.Trade or not itemObj then return end
+    if #STATE.Trade.recipient_offer.items >= 18 then return end
+    for _, existing in ipairs(STATE.Trade.recipient_offer.items) do
+        if existing.unique == itemObj.unique then return end
+    end
+    if STATE.PartnerInv and STATE.PartnerInv.pets and itemObj.unique then
+        STATE.PartnerInv.pets[itemObj.unique] = nil
+    end
+    local info = InventoryDB.pets and InventoryDB.pets[itemObj.kind]
+    local pName = (info and info.name) or itemObj.kind
+    task.spawn(function()
+        pcall(function()
+            STATE.Trade.busy_indicators[tostring(CONFIG.PartnerId)] = { picking = true }
+            TradeApp.partner_negotiation_offer_pane:display_busy({ picking = true })
+        end)
+        task.wait(0.35)
+        if not STATE.Active or not STATE.Trade then return end
+        table.insert(STATE.Trade.recipient_offer.items, TableUtil.deep_copy(itemObj))
+        STATE.Trade.sender_offer.negotiated = false
+        STATE.Trade.recipient_offer.negotiated = false
+        if STATE.Trade.current_stage == "confirmation" then STATE.Trade.current_stage = "negotiation" end
+        STATE.Trade.offer_version = STATE.Trade.offer_version + 1
+        TradeApp:_overwrite_local_trade_state(STATE.Trade)
+        pcall(function() if TradeApp._lock_trade_for_appropriate_time then TradeApp:_lock_trade_for_appropriate_time() end end)
+        pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " added " .. pName .. ".", true) end)
+        pcall(function()
+            STATE.Trade.busy_indicators[tostring(CONFIG.PartnerId)] = { picking = false }
+            TradeApp.partner_negotiation_offer_pane:display_busy({ picking = false })
+        end)
+    end)
+end
+
+local RouterClient = load("RouterClient")
+local origRouterGet = RouterClient.get
+
+local function dismountPet()
+    if not STATE.MountedPet then return end
+    local pet = STATE.SpawnedPets[STATE.MountedPet]
+    if pet and pet.model then
+        local att = pet.model:FindFirstChild("SourceAttachment", true); if att then att:Destroy() end
+        pet.model:ScaleTo(1)
+    end
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then LocalPlayer.Character.Humanoid.Sit = false end
+    ClientData.predict("state_manager", { states = {}, is_sitting = false })
+    STATE.MountedPet = nil
+end
+
+local function mountPet(uid, pState)
+    local pet = STATE.SpawnedPets[uid]; local char = LocalPlayer.Character
+    if not pet or not pet.model or not char or not char.PrimaryPart then return end
+    dismountPet(); STATE.MountedPet = uid; pet.model:ScaleTo(2)
+    local rp = pet.model:FindFirstChild("RidePosition", true)
+    if rp then
+        local att = Instance.new("Attachment", rp); att.Name = "SourceAttachment"; att.Position = Vector3.new(0, 1.237, 0)
+        local rc = Instance.new("RigidConstraint", char); rc.Name = "StateConnection"; rc.Attachment0 = att; rc.Attachment1 = char.PrimaryPart.RootAttachment
+    end
+    if char:FindFirstChild("Humanoid") then char.Humanoid.Sit = true end
+    ClientData.predict("state_manager", { states = {{ id = pState }}, is_sitting = true })
+end
+
+RouterClient.get = function(ep)
+    if ep == "ToolAPI/Equip" then
+        return { InvokeServer = function(_, uid, opts)
+            local pet = STATE.SpawnedPets[uid]; if not pet then return origRouterGet(ep):InvokeServer(uid, opts) end
+            local m = load("DownloadClient").promise_download_copy("Pets", pet.data.kind):expect():Clone()
+            m.Parent = workspace; pet.model = m; applyNeonVisuals(m, pet.data.id, pet.data.properties, uid)
+            local ws = table.clone(ClientData.get("pet_char_wrappers") or {})
+            table.insert(ws, { char = m, mega_neon = pet.data.properties.mega_neon, neon = pet.data.properties.neon, player = LocalPlayer, entity_controller = LocalPlayer, controller = LocalPlayer, pet_unique = uid, pet_id = pet.data.id, location = { full_destination_id = "housing", destination_id = "housing", house_owner = LocalPlayer }, pet_progression = { age = 6 }, is_pet = true })
+            ClientData.predict("pet_char_wrappers", ws); return true, { action = "equip", is_server = true }
+        end }
+    elseif ep == "ToolAPI/Unequip" then
+        return { InvokeServer = function(_, uid)
+            local pet = STATE.SpawnedPets[uid]; if not pet then return origRouterGet(ep):InvokeServer(uid) end
+            dismountPet(); if STATE.MegaConns[uid] then STATE.MegaConns[uid]:Disconnect(); STATE.MegaConns[uid] = nil end
+            if pet.model then pet.model:Destroy(); pet.model = nil end
+            ClientData.predict("pet_char_wrappers", {}); return true, { action = "unequip", is_server = true }
+        end }
+    elseif ep == "AdoptAPI/RidePet" then
+        return { InvokeServer = function(_, d) if STATE.SpawnedPets[d.pet_unique] then mountPet(d.pet_unique, "PlayerRidingPet"); return true end return origRouterGet(ep):InvokeServer(d) end }
+    elseif ep == "AdoptAPI/FlyPet" then
+        return { InvokeServer = function(_, d) if STATE.SpawnedPets[d.pet_unique] then mountPet(d.pet_unique, "PlayerFlyingPet"); return true end return origRouterGet(ep):InvokeServer(d) end }
+    elseif ep == "AdoptAPI/ExitSeatStates" then
+        return { FireServer = function() if STATE.MountedPet then dismountPet(); return true end return origRouterGet(ep):FireServer() end }
+    end
+
+    if STATE.Active and type(ep) == "string" then
+        local low = ep:lower()
+        if ep:find("PlayerProfileAPI/") and (low:find("fetch") or low:find("get")) then
+            return {
+                InvokeServer = function(_, uid, ...)
+                    local targetId = (type(uid) == "number" and uid) or (type(uid) == "table" and uid.UserId) or CONFIG.PartnerId
+                    if targetId == LocalPlayer.UserId then return origRouterGet(ep):InvokeServer(uid, ...) end
+                    local ok, realProf = pcall(function() return origRouterGet(ep):InvokeServer(targetId, ...) end)
+                    if ok and type(realProf) == "table" then
+                        realProf.is_profile_private = false
+                        return realProf
+                    end
+                    return buildFakeProfileData(targetId)
+                end
+            }
+        elseif ep:find("TradeAPI/") or ep:find("PlayerProfileAPI/") then
+            if low:find("view") or low:find("inventory") or low:find("permission") or low:find("backpack") then
+                return {
+                    InvokeServer = function()
+                        local inv = STATE.PartnerInv or buildPartnerInventory()
+                        pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
+                        if TradeApp.partner_inventory_pane and TradeApp.partner_inventory_pane.set_inventory then
+                            pcall(function() TradeApp.partner_inventory_pane:set_inventory(inv) end)
+                        end
+                        return true, inv
+                    end,
+                    FireServer = function()
+                        local inv = STATE.PartnerInv or buildPartnerInventory()
+                        pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
+                        if TradeApp.partner_inventory_pane and TradeApp.partner_inventory_pane.set_inventory then
+                            pcall(function() TradeApp.partner_inventory_pane:set_inventory(inv) end)
+                        elseif _G._openPartnerInvViewer then
+                            task.spawn(_G._openPartnerInvViewer)
+                        end
+                    end
+                }
+            elseif low:find("suggest") or low:find("request_item") then
+                return {
+                    InvokeServer = function(_, item)
+                        if type(item) == "table" then addItemDirectlyToPartnerOffer(item) end
+                        return true
+                    end,
+                    FireServer = function(_, item)
+                        if type(item) == "table" then addItemDirectlyToPartnerOffer(item) end
+                    end
+                }
+            end
+        end
+    end
+    return origRouterGet(ep)
+end
+
+local REACTION_IDS = {
+    "rbxassetid://6987020810", "rbxassetid://6987021048",
+    "rbxassetid://6987021242", "rbxassetid://6987021456",
+    "rbxassetid://6987021652", "rbxassetid://6987021863"
+}
+
+local function sendReaction(customId)
+    if not STATE.Active or not STATE.Trade then return end
+    local img = customId or REACTION_IDS[math.random(1, #REACTION_IDS)]
+    pcall(function()
+        if TradeApp.spectate_reaction_player and TradeApp.spectate_reaction_player.play_reaction then
+            TradeApp.spectate_reaction_player:play_reaction(img)
+        elseif TradeApp._play_spectate_reaction then
+            TradeApp:_play_spectate_reaction(img)
+        end
+    end)
+end
+
+local function stopReactionLoop()
+    if STATE.ReactThread then pcall(function() task.cancel(STATE.ReactThread) end); STATE.ReactThread = nil end
+end
+
+local function startReactionLoop()
+    stopReactionLoop()
+    if not CONFIG.AutoReactions then return end
+    STATE.ReactThread = task.spawn(function()
+        while CONFIG.AutoReactions and STATE.Active do
+            task.wait(math.random(1, 3))
+            if not CONFIG.AutoReactions or not STATE.Active then break end
+            if STATE.Trade and (STATE.Trade.subscriber_count or 0) > 0 then
+                local burst = math.random(1, math.min(3, STATE.Trade.subscriber_count))
+                for _ = 1, burst do sendReaction(); task.wait(0.25) end
+            end
+        end
+    end)
+end
+
+local function stopAutoSpectators()
+    if STATE.SpecThread then pcall(function() task.cancel(STATE.SpecThread) end); STATE.SpecThread = nil end
+end
+
+local function startAutoSpectators()
+    stopAutoSpectators()
+    if not CONFIG.AutoSpec then return end
+    STATE.SpecThread = task.spawn(function()
+        local steps = {1, 2, 3}
+        local idx = 1
+        while CONFIG.AutoSpec and STATE.Active do
+            local maxSpec = CONFIG.Spectators
+            if maxSpec <= 0 then task.wait(1.5)
+            else
+                local nextVal = (idx <= #steps) and math.min(steps[idx], maxSpec) or math.random(1, maxSpec)
+                if idx <= #steps then idx = idx + 1 end
+                if STATE.Trade then
+                    STATE.Trade.subscriber_count = nextVal
+                    pcall(function() TradeApp:_update_spectator_count(STATE.Trade) end)
+                end
+                task.wait(math.random(1, 4))
+            end
+        end
+    end)
+end
+
+local function partnerAutoFlow()
+    if not STATE.Active or not STATE.Trade or STATE.PartnerBusy then return end
+    STATE.PartnerBusy = true
+    while TradeApp.lock_countdown and TradeApp.lock_countdown.is_going and TradeApp.lock_countdown:is_going() do task.wait(0.1) end
+    if STATE.Trade and STATE.Trade.current_stage == "negotiation" then
+        task.wait(CONFIG.AcceptDelay)
+        if STATE.Active and STATE.Trade then
+            STATE.Trade.recipient_offer.negotiated = true
+            if STATE.Trade.sender_offer.negotiated then
+                STATE.Trade.current_stage = "confirmation"; STATE.Trade.offer_version = STATE.Trade.offer_version + 1
+                TradeApp:_overwrite_local_trade_state(STATE.Trade)
+                pcall(function() if TradeApp._lock_trade_for_appropriate_time then TradeApp:_lock_trade_for_appropriate_time() end end)
+                task.delay(0.2, function() applyFriendHighlight(CONFIG.FriendVisual) end)
+            else
+                STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+            end
+        end
+    elseif STATE.Trade and STATE.Trade.current_stage == "confirmation" then
+        task.wait(CONFIG.ConfirmDelay)
+        if STATE.Active and STATE.Trade then
+            STATE.Trade.recipient_offer.confirmed = true; STATE.Trade.offer_version = STATE.Trade.offer_version + 1
+            TradeApp:_overwrite_local_trade_state(STATE.Trade)
+            if STATE.Trade.sender_offer.confirmed and not STATE.Completing then
+                STATE.Completing = true
+                pcall(function() if TradeApp._set_confirmation_arrow_rotating then TradeApp:_set_confirmation_arrow_rotating(true) end end)
+                task.wait(2.5)
+                local tr = STATE.Trade
+                if tr then
+                    if not STATE.HistoryIds[tr.trade_id] then
+                        STATE.HistoryIds[tr.trade_id] = true
+                        table.insert(STATE.History, { trade_id = tr.trade_id, timestamp = os.time(), sender_user_id = LocalPlayer.UserId, sender_name = LocalPlayer.Name, sender_items = TableUtil.deep_copy(tr.sender_offer.items), recipient_user_id = CONFIG.PartnerId, recipient_name = CONFIG.PartnerName, recipient_items = TableUtil.deep_copy(tr.recipient_offer.items), reported = false })
+                    end
+                    for _, item in ipairs(tr.recipient_offer.items) do spawnPetToInventory(item.kind, TableUtil.deep_copy(item.properties)) end
+                end
+                stopAutoSpectators(); stopReactionLoop()
+                STATE.Active = false; STATE.Trade = nil; STATE.Completing = false; STATE.PartnerBusy = false
+                UIManager.set_app_visibility("TradeApp", false)
+                if HintApp then pcall(function() HintApp:hint({ text = "The trade was successful!", length = 4 }) end) end
+            end
+        end
+    end
+    STATE.PartnerBusy = false
+end
+
+local function partnerAccept()
+    if not STATE.Active or not STATE.Trade then return end
+    if STATE.Trade.current_stage == "negotiation" then
+        STATE.Trade.recipient_offer.negotiated = true
+        if STATE.Trade.sender_offer.negotiated then
+            STATE.Trade.current_stage = "confirmation"
+            pcall(function() if TradeApp._lock_trade_for_appropriate_time then TradeApp:_lock_trade_for_appropriate_time() end end)
+        end
+        STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+    elseif STATE.Trade.current_stage == "confirmation" then
+        STATE.Trade.recipient_offer.confirmed = true; STATE.Trade.offer_version = STATE.Trade.offer_version + 1
+        TradeApp:_overwrite_local_trade_state(STATE.Trade)
+        if STATE.Trade.sender_offer.confirmed and not STATE.Completing then task.spawn(partnerAutoFlow) end
+    end
+end
+
+local function partnerUnaccept()
+    if not STATE.Active or not STATE.Trade then return end
+    if STATE.Trade.current_stage == "confirmation" then STATE.Trade.recipient_offer.confirmed = false; STATE.Trade.sender_offer.confirmed = false
+    else STATE.Trade.recipient_offer.negotiated = false end
+    STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+end
+
+local function cancelTrade()
+    stopAutoSpectators(); stopReactionLoop()
+    pcall(function() if TradeApp.lock_countdown then TradeApp.lock_countdown:stop() end end)
+    STATE.Active = false; STATE.Trade = nil; STATE.Completing = false; STATE.PartnerBusy = false; STATE.PartnerInv = nil
+    UIManager.set_app_visibility("TradeApp", false)
+    pcall(function() if BackpackApp.reset_hidden_item_tag then BackpackApp:reset_hidden_item_tag("TradeApp") end end)
+end
+
+local function renderSystemChatBanner()
+    pcall(function()
+        if TradeApp._render_message_in_trade_chat then
+            TradeApp:_render_message_in_trade_chat(
+                nil,
+                "You are trading with " .. CONFIG.PartnerName .. ". Be careful! Never trust trade or do multi-trades.",
+                true,
+                true
+            )
+        end
+    end)
+end
+
+local function startTradeWithDialog()
+    if STATE.Active then cancelTrade(); task.wait(0.2) end
+    setPartner(CONFIG.PartnerName, false)
+    buildPartnerInventory()
+    task.spawn(function()
+        local dialogTable = {
+            text = CONFIG.PartnerName .. " sent you a trade request",
+            left = "Decline", right = "Accept",
+            header = CONFIG.FriendVisual and { text = "Verified Friend", icon = "rbxassetid://84667805159408" } or nil
+        }
+        local ok, res = pcall(function() return DialogApp:dialog(dialogTable) end)
+        if ok and res == "Accept" then
+            STATE.Active = true
+            local startSpec = CONFIG.AutoSpec and math.min(1, CONFIG.Spectators) or CONFIG.Spectators
+            STATE.Trade = {
+                trade_id = "MOCK_" .. tick(), sender = LocalPlayer, recipient = MockPartner,
+                sender_offer = { items = {}, player_name = LocalPlayer.Name, negotiated = false, confirmed = false },
+                recipient_offer = { items = {}, player_name = CONFIG.PartnerName, negotiated = false, confirmed = false },
+                current_stage = "negotiation", offer_version = 1,
+                sender_has_trade_license = true, recipient_has_trade_license = true,
+                busy_indicators = {}, subscriber_count = startSpec
+            }
+            TradeApp:_overwrite_local_trade_state(STATE.Trade)
+            UIManager.set_app_visibility("TradeApp", true)
+            task.wait(0.05)
+            pcall(function() if TradeApp.refresh_all then TradeApp:refresh_all() end end)
+            applyFriendHighlight(CONFIG.FriendVisual)
+            renderSystemChatBanner()
+            startAutoSpectators()
+            startReactionLoop()
+        end
+    end)
+end
+
+local isViewingPartnerInv = false
+local function openPartnerInventoryViewer()
+    if not STATE.Active or not STATE.Trade then
+        if HintApp then pcall(function() HintApp:hint({ text = "Start a trade first!", length = 2 }) end) end
+        return
+    end
+    if isViewingPartnerInv then return end
+    isViewingPartnerInv = true
+    local inv = STATE.PartnerInv or buildPartnerInventory()
+    pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
+    task.spawn(function()
+        local origGet = ClientData.get
+        local origGetServer = ClientData.get_server
+        ClientData.get = function(key, ...)
+            if key == "inventory" and isViewingPartnerInv then return inv end
+            return origGet(key, ...)
+        end
+        if origGetServer then
+            ClientData.get_server = function(plr, key, ...)
+                if key == "inventory" and isViewingPartnerInv then return inv end
+                return origGetServer(plr, key, ...)
+            end
+        end
+        local ok, picked = pcall(function()
+            return BackpackApp:pick_item({
+                custom_inventory = inv,
+                keep_cached_scroll_positions_on_open = false,
+                allow_callback = function() return true end
+            })
+        end)
+        ClientData.get = origGet
+        if origGetServer then ClientData.get_server = origGetServer end
+        isViewingPartnerInv = false
+        pcall(function() BackpackApp:refresh_rendered_items() end)
+        if ok and picked and STATE.Active then
+            addItemDirectlyToPartnerOffer(picked)
+        end
+    end)
+end
+_G._openPartnerInvViewer = openPartnerInventoryViewer
+
+local function handlePetAction(q, toInv)
+    local kindId, info = findPetByName(q)
+    if not kindId then if HintApp then pcall(function() HintApp:hint({ text = "Enter a valid pet name!", length = 2 }) end) end return end
+    local pr = { flyable = STATE.Flags.F, rideable = STATE.Flags.R, neon = STATE.Flags.N, mega_neon = STATE.Flags.M, age = 6 }
+    if toInv then spawnPetToInventory(kindId, pr); if HintApp then pcall(function() HintApp:hint({ text = info.name .. " spawned!", length = 2 }) end) end return end
+    if not STATE.Active or not STATE.Trade or #STATE.Trade.recipient_offer.items >= 18 then
+        if HintApp then pcall(function() HintApp:hint({ text = "Start a trade first!", length = 2 }) end) end return
+    end
+    addItemDirectlyToPartnerOffer({ category = "pets", kind = kindId, unique = HttpService:GenerateGUID(), properties = pr })
+end
+
+local function removePetFromOffer(q)
+    if not STATE.Active or not STATE.Trade or #STATE.Trade.recipient_offer.items == 0 then return end
+    local clean = (q or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if clean == "" then table.remove(STATE.Trade.recipient_offer.items)
+    else
+        for i = #STATE.Trade.recipient_offer.items, 1, -1 do
+            local inf = InventoryDB.pets and InventoryDB.pets[STATE.Trade.recipient_offer.items[i].kind]
+            if inf and inf.name:lower():find(clean, 1, true) then table.remove(STATE.Trade.recipient_offer.items, i); break end
+        end
+    end
+    STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+end
+
+for k, v in pairs(TradeApp) do
+    if type(v) == "function" then STATE.OrigFuncs[k] = v end
+end
+
+local PlayerProfileApp = UIManager.apps.PlayerProfileApp
+if PlayerProfileApp then
+    for _, pFn in ipairs({"open_player_profile_for_user_id", "open_player_profile_for_player"}) do
+        if PlayerProfileApp[pFn] then
+            local origOpen = PlayerProfileApp[pFn]
+            PlayerProfileApp[pFn] = function(self, arg, ...)
+                if STATE.Active then
+                    local uid = (type(arg) == "number" and arg) or (typeof(arg) == "Instance" and arg.UserId) or (type(arg) == "table" and arg.UserId)
+                    if uid == CONFIG.PartnerId or arg == MockPartner then
+                        pcall(function()
+                            if PlayerProfileApp.open_player_profile_for_user_id then
+                                return origOpen(self, CONFIG.PartnerId, ...)
+                            end
+                        end)
+                        UIManager.set_app_visibility("PlayerProfileApp", true)
+                        return
+                    end
+                end
+                return origOpen(self, arg, ...)
+            end
+        end
+    end
+end
+
+TradeApp._get_local_trade_state = function(s) if STATE.Active and STATE.Trade then return TableUtil.deep_copy(STATE.Trade) end return STATE.OrigFuncs._get_local_trade_state(s) end
+TradeApp._overwrite_local_trade_state = function(s, t)
+    if STATE.Active then
+        if t then STATE.Trade = t; s.local_trade_state = t; if s._on_local_trade_state_changed then pcall(function() s:_on_local_trade_state_changed(t, t) end) end; if s.refresh_all then pcall(function() s:refresh_all() end); applyFriendHighlight(CONFIG.FriendVisual) end
+        else cancelTrade() end
+    else return STATE.OrigFuncs._overwrite_local_trade_state(s, t) end
+end
+TradeApp._get_my_offer = function(s) if STATE.Active and STATE.Trade then return STATE.Trade.sender_offer, "sender_offer" end return STATE.OrigFuncs._get_my_offer(s) end
+TradeApp._get_partner_offer = function(s) if STATE.Active and STATE.Trade then return STATE.Trade.recipient_offer, "recipient_offer" end return STATE.OrigFuncs._get_partner_offer(s) end
+TradeApp._get_my_player = function(s) if STATE.Active then return LocalPlayer end return STATE.OrigFuncs._get_my_player(s) end
+TradeApp._get_partner = function(s) if STATE.Active and STATE.Trade then return MockPartner end return STATE.OrigFuncs._get_partner(s) end
+TradeApp._get_current_trade_stage = function(s) if STATE.Active and STATE.Trade then return STATE.Trade.current_stage end return STATE.OrigFuncs._get_current_trade_stage(s) end
+TradeApp._get_lock_time = function(s) if STATE.Active then return 2 end return STATE.OrigFuncs._get_lock_time(s) end
+TradeApp._lock_trade_for_appropriate_time = function(s) if STATE.Active then pcall(function() if s.lock_countdown then s.lock_countdown:stop(); s.lock_countdown:set_duration(2); s.lock_countdown:start() end end) else return STATE.OrigFuncs._lock_trade_for_appropriate_time(s) end end
+TradeApp._decline_trade = function(s) if STATE.Active then cancelTrade() else return STATE.OrigFuncs._decline_trade(s) end end
+
+for fnName, origFn in pairs(STATE.OrigFuncs) do
+    local low = fnName:lower()
+    if low:find("partner_inventory") or low:find("view_inventory") then
+        TradeApp[fnName] = function(s, ...)
+            if STATE.Active then openPartnerInventoryViewer(); return end
+            return origFn(s, ...)
+        end
+    elseif low:find("suggest") then
+        TradeApp[fnName] = function(s, item, ...)
+            if STATE.Active then
+                if type(item) == "table" then addItemDirectlyToPartnerOffer(item) else openPartnerInventoryViewer() end
+                return
+            end
+            return origFn(s, item, ...)
+        end
+    elseif low:find("profile") and low:find("partner") then
+        TradeApp[fnName] = function(s, ...)
+            if STATE.Active then
+                pcall(function()
+                    if PlayerProfileApp and PlayerProfileApp.open_player_profile_for_user_id then
+                        PlayerProfileApp:open_player_profile_for_user_id(CONFIG.PartnerId)
+                        UIManager.set_app_visibility("PlayerProfileApp", true)
+                    end
+                end)
+                return
+            end
+            return origFn(s, ...)
+        end
+    end
+end
+
+TradeApp._add_item_to_my_offer = function(s)
+    if not STATE.Active or not STATE.Trade then return STATE.OrigFuncs._add_item_to_my_offer(s) end
+    if STATE.IsAddingItem then return end
+    STATE.IsAddingItem = true
+    local picked = BackpackApp:pick_item({ keep_cached_scroll_positions_on_open = true, allow_callback = function() return true end })
+    if picked and STATE.Trade then
+        table.insert(STATE.Trade.sender_offer.items, picked)
+        STATE.Trade.sender_offer.negotiated = false; STATE.Trade.recipient_offer.negotiated = false
+        STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+        pcall(function() if BackpackApp.set_item_unique_hidden then BackpackApp:set_item_unique_hidden(picked.unique, "TradeApp") end end)
+    end
+    STATE.IsAddingItem = false
+end
+
+TradeApp._remove_item_from_my_offer = function(s, item)
+    if not STATE.Active or not STATE.Trade then return STATE.OrigFuncs._remove_item_from_my_offer(s, item) end
+    for i, v in ipairs(STATE.Trade.sender_offer.items) do if v.unique == item.unique then table.remove(STATE.Trade.sender_offer.items, i); break end end
+    STATE.Trade.sender_offer.negotiated = false; STATE.Trade.recipient_offer.negotiated = false
+    STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+    pcall(function() if BackpackApp.reset_hidden_item_tag then BackpackApp:reset_hidden_item_tag("TradeApp") end end)
+end
+
+TradeApp._on_accept_pressed = function(s)
+    if not STATE.Active or not STATE.Trade then return STATE.OrigFuncs._on_accept_pressed(s) end
+    STATE.Trade.sender_offer.negotiated = not STATE.Trade.sender_offer.negotiated
+    if STATE.Trade.sender_offer.negotiated and STATE.Trade.recipient_offer.negotiated then
+        STATE.Trade.current_stage = "confirmation"; pcall(function() if TradeApp._lock_trade_for_appropriate_time then TradeApp:_lock_trade_for_appropriate_time() end end)
+    end
+    STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+    if CONFIG.AutoPartner and STATE.Trade.sender_offer.negotiated and not STATE.Trade.recipient_offer.negotiated then task.spawn(partnerAutoFlow) end
+end
+
+TradeApp._on_confirm_pressed = function(s)
+    if not STATE.Active or not STATE.Trade then return STATE.OrigFuncs._on_confirm_pressed(s) end
+    STATE.Trade.sender_offer.confirmed = true; STATE.Trade.offer_version = STATE.Trade.offer_version + 1
+    TradeApp:_overwrite_local_trade_state(STATE.Trade)
+    if CONFIG.AutoPartner and not STATE.Trade.recipient_offer.confirmed then task.spawn(partnerAutoFlow) end
+end
+
+TradeApp._on_unaccept_pressed = function(s)
+    if not STATE.Active or not STATE.Trade then return STATE.OrigFuncs._on_unaccept_pressed(s) end
+    STATE.Trade.sender_offer.negotiated = false; STATE.Trade.sender_offer.confirmed = false
+    STATE.Trade.offer_version = STATE.Trade.offer_version + 1; TradeApp:_overwrite_local_trade_state(STATE.Trade)
+end
+
+if TradeHistoryApp and TradeHistoryApp._get_trade_history then
+    local origH = TradeHistoryApp._get_trade_history
+    TradeHistoryApp._get_trade_history = function(s, u)
+        local h = origH(s, u) or {}; local res, seen = {}, {}
+        for _, r in ipairs(h) do if not seen[r.trade_id] then table.insert(res, r); seen[r.trade_id] = true end end
+        for _, r in ipairs(STATE.History) do if not seen[r.trade_id] then table.insert(res, r); seen[r.trade_id] = true end end
+        s.cached_trade_history = res; return res
+    end
+end
+
+local function addInp(parent, lbl, def, ph, cb, sc)
+    local row = make("Frame", parent, { Size = UDim2.new(1, -4, 0, 40), BackgroundTransparency = 1 })
+    make("TextLabel", row, { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = lbl, TextColor3 = C.Lbl, Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left })
+    local b = make("TextBox", row, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 0, 15), BackgroundColor3 = C.Inp, Text = def, PlaceholderText = ph, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11, ClearTextOnFocus = false })
+    style(b, 6, sc or C.Sub, 1.2); b:GetPropertyChangedSignal("Text"):Connect(function() cb(b.Text) end)
+    return b
+end
+
+local function addBtn(parent, txt, bg, sc, cb)
+    local b = make("TextButton", parent, { Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = bg, Text = txt, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11 })
+    style(b, 8, sc, 1.3); b.MouseButton1Click:Connect(cb); return b
+end
+
+local function addDual(parent, t1, bg1, s1, cb1, t2, bg2, s2, cb2)
+    local r = make("Frame", parent, { Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1 })
+    local b1 = make("TextButton", r, { Size = UDim2.new(0.5, -2, 1, 0), BackgroundColor3 = bg1, Text = t1, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10 })
+    local b2 = make("TextButton", r, { Size = UDim2.new(0.5, -2, 1, 0), Position = UDim2.new(0.5, 2, 0, 0), BackgroundColor3 = bg2, Text = t2, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10 })
+    style(b1, 8, s1, 1.3); style(b2, 8, s2, 1.3); b1.MouseButton1Click:Connect(cb1); b2.MouseButton1Click:Connect(cb2)
+end
+
+CloseBtn.MouseButton1Click:Connect(function() cancelTrade(); Gui:Destroy() end)
+
+local P1 = Pages["Трейд"]
+partnerBoxRef = addInp(P1, "Partner Username", "", "singboo1", function(t) setPartner(t, false) end)
+addInp(P1, "Accept Delay (s)", "0.5", "0.5", function(t) CONFIG.AcceptDelay = tonumber(t) or 0.5 end)
+addInp(P1, "Confirm Delay (s)", "0.5", "0.5", function(t) CONFIG.ConfirmDelay = tonumber(t) or 0.5 end)
+addInp(P1, "Max Spectators", "5", "5", function(t) CONFIG.Spectators = tonumber(t) or 5; if STATE.Trade and not CONFIG.AutoSpec then STATE.Trade.subscriber_count = CONFIG.Spectators; pcall(function() TradeApp:_update_spectator_count(STATE.Trade) end) end end)
+local specBtn, reactBtn
+specBtn = addBtn(P1, "Auto Spectators: ON", C.DGrn, C.BGrn, function()
+    CONFIG.AutoSpec = not CONFIG.AutoSpec
+    specBtn.Text = CONFIG.AutoSpec and "Auto Spectators: ON" or "Auto Spectators: OFF"
+    specBtn.BackgroundColor3 = CONFIG.AutoSpec and C.DGrn or C.DRed
+    if CONFIG.AutoSpec and STATE.Active then startAutoSpectators() else stopAutoSpectators() end
+end)
+reactBtn = addBtn(P1, "Auto Reactions: ON", C.DGrn, C.BGrn, function()
+    CONFIG.AutoReactions = not CONFIG.AutoReactions
+    reactBtn.Text = CONFIG.AutoReactions and "Auto Reactions: ON" or "Auto Reactions: OFF"
+    reactBtn.BackgroundColor3 = CONFIG.AutoReactions and C.DGrn or C.DRed
+    if CONFIG.AutoReactions and STATE.Active then startReactionLoop() else stopReactionLoop() end
+end)
+addBtn(P1, "Start Trade (Запрос на трейд)", C.DGrn, C.BGrn, startTradeWithDialog)
+addBtn(P1, "Инвентарь партнёра (Suggest)", C.Blu, C.SBlu, openPartnerInventoryViewer)
+addDual(P1, "Partner Accept", C.DGrn, C.BGrn, partnerAccept, "Partner Unaccept", C.DRed, C.SRed, partnerUnaccept)
+addBtn(P1, "Friend Highlight: ON", C.MRed, C.SRed, function() CONFIG.FriendVisual = not CONFIG.FriendVisual; applyFriendHighlight(CONFIG.FriendVisual) end)
+addBtn(P1, "Cancel Trade", C.DRed, C.SRed, cancelTrade)
+
+local P2 = Pages["Питомцы"]
+addInp(P2, "Pet Name", "", "Например: Bat Dragon", function(t) STATE.PetQuery = t end, C.Brt)
+
+local flagRow = make("Frame", P2, { Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1 })
+make("UIListLayout", flagRow, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) })
+local flagRefs = {}
+local function refreshFlags() for k, ref in pairs(flagRefs) do ref.btn.BackgroundColor3 = STATE.Flags[k] and ref.col or C.Blk end end
+for _, d in ipairs({{"M", C.Purp}, {"N", C.BGrn}, {"F", C.Cyan}, {"R", C.Pink}}) do
+    local k, col = unpack(d)
+    local b = make("TextButton", flagRow, { Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = C.Blk, Text = k, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12 })
+    style(b, 8, col, 1.4); flagRefs[k] = { btn = b, col = col }
+    b.MouseButton1Click:Connect(function()
+        if k == "M" and not STATE.Flags.M then STATE.Flags.N = false end
+        if k == "N" and not STATE.Flags.N then STATE.Flags.M = false end
+        STATE.Flags[k] = not STATE.Flags[k]; refreshFlags()
+    end)
+end
+
+addDual(P2, "Добавить в трейд", C.Blu, C.SBlu, function() handlePetAction(STATE.PetQuery, false) end, "Удалить из трейда", C.BRed, C.SRed, function() removePetFromOffer(STATE.PetQuery) end)
+addBtn(P2, "Спавн пета в инвентарь", C.FPurp, C.SPurp, function() handlePetAction(STATE.PetQuery, true) end)
+addBtn(P2, "Add High Tier INVENTORY", C.DGrn, C.BGrn, spawnAllHighTiersToInventory)
+addBtn(P2, "Добавить Random High Tier в трейд", C.FPurp, C.SPurp, function() handlePetAction(HIGH_TIER_PETS[math.random(1, #HIGH_TIER_PETS)], false) end)
+
+local PPlayers = Pages["Players"]
+local function rebuildPlayersList()
+    for _, ch in ipairs(PPlayers:GetChildren()) do if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end
+    make("TextLabel", PPlayers, { Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Игроки на сервере —", TextColor3 = C.BGrn, Font = Enum.Font.GothamBold, TextSize = 10 })
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            addBtn(PPlayers, plr.Name .. " (На сервере)", C.Inp, C.BGrn, function() setPartner(plr.Name, true); switchTab("Трейд") end)
+        end
+    end
+    make("TextLabel", PPlayers, { Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Рандомные ники —", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 10 })
+    for _, nick in ipairs(PRESET_NICKS) do
+        addBtn(PPlayers, nick, C.Inp, C.Sub, function() setPartner(nick, true); switchTab("Трейд") end)
+    end
+end
+rebuildPlayersList()
+Players.PlayerAdded:Connect(rebuildPlayersList)
+Players.PlayerRemoving:Connect(rebuildPlayersList)
+
+local P3 = Pages["Чат"]
+addDual(P3, "Кинуть смайлик (1x)", C.FPurp, C.SPurp, function() sendReaction() end, "Спам смайликов (5x)", C.Blu, C.SBlu, function()
+    task.spawn(function() for _ = 1, 5 do sendReaction(); task.wait(0.2) end end)
+end)
+local bgBtn
+bgBtn = addBtn(P3, "Admin Badge: ON", C.DGrn, C.BGrn, function()
+    CONFIG.AdminBadge = not CONFIG.AdminBadge
+    bgBtn.Text = CONFIG.AdminBadge and "Admin Badge: ON" or "Admin Badge: OFF"
+    bgBtn.BackgroundColor3 = CONFIG.AdminBadge and C.DGrn or C.DRed
+end)
+
+for _, role in ipairs({
+    {"Бейдж: Admin (Default)", "rbxassetid://4184878149"},
+    {"Бейдж: Founder / Staff", "rbxassetid://5269331469"},
+    {"Бейдж: Influencer", "rbxassetid://5269331158"},
+    {"Бейдж: VIP", "rbxassetid://18536111292"}
+}) do
+    local rTitle, rIcon = unpack(role)
+    addBtn(P3, rTitle, C.Inp, C.Purp, function() CONFIG.BadgeImage = rIcon; CONFIG.AdminBadge = true; bgBtn.Text = "Admin Badge: ON"; bgBtn.BackgroundColor3 = C.DGrn end)
+end
+
+for _, msg in ipairs({"Can I boost this??", "Let's trade 👋", "Thanks! Let's do it 🤝", "Please add more ➕", "U RICH OMGG", "Pick any of my pets!"}) do
+    addBtn(P3, "Чат: " .. msg, C.Inp, C.Sub, function()
+        if STATE.Active and TradeApp._render_message_in_trade_chat then
+            pcall(function() TradeApp:_render_message_in_trade_chat(MockPartner, msg, true) end)
+        end
+    end)
+end
+
+task.spawn(function()
+    local tg = PlayerGui:WaitForChild("TradeApp", 30)
+    while tg and task.wait(0.1) do pcall(function()
+        local nf = tg.Frame.NegotiationFrame
+        local ni = nf.Header.YouFrame:FindFirstChild("Icon")
+        local ci = tg.Frame.ConfirmationFrame:FindFirstChild("YouIcon")
+        if STATE.Active then
+            applyFriendHighlight(CONFIG.FriendVisual)
+            if CONFIG.AdminBadge then
+                if ni then ni.Image = CONFIG.BadgeImage; ni.Visible = true; ni.Size = UDim2.fromOffset(28, 28) end
+                if ci and tg.Frame.ConfirmationFrame.Visible then ci.Image = CONFIG.BadgeImage; ci.Visible = true; ci.Size = UDim2.fromOffset(20, 20) end
+            else
+                if ni then ni.Visible = false end; if ci then ci.Visible = false end
+            end
+        else
+            if ni then ni.Visible = false end; if ci then ci.Visible = false end
+        end
+    end) end
+end)
