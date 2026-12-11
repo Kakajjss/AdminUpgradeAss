@@ -1,0 +1,125 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local HS = game:GetService("HttpService")
+pcall(function() setthreadidentity(2) end)
+
+local LP = Players.LocalPlayer
+local PG = LP:WaitForChild("PlayerGui")
+if PG:FindFirstChild("SaturnUI") then PG.SaturnUI:Destroy() end
+
+local CFG = {Partner = "singboo1", ID = 0}
+local ST = {Active = false, Trade = nil, Orig = {}, Spawned = {}, Inv = nil, PetQ = "", Flags = {M = false, N = false, F = false, R = false}}
+local HP = {"Bat Dragon", "Shadow Dragon", "Giraffe", "Frost Dragon", "Owl", "Parrot", "Crow", "Hedgehog", "Dalmatian", "Arctic Reindeer", "Turtle", "Kangaroo", "Evil Unicorn", "Blazing Lion", "Monkey King", "Flamingo"}
+local MP = {"Albino Monkey", "Blue Dog", "Pink Cat", "Elephant", "Lion", "Hyena", "Crocodile", "Llama", "Turkey", "Brown Bear", "Polar Bear"}
+local NICKS = {"Agusmareborn", "Kellyvault", "J3llynoah", "Rainbowriley321", "H3llSANG3LX", "Xcallmeholly", "Niniko_201999", "Hugso09", "bwpico", "Hugeinvestor", "Barborich2", "Bunzvii"}
+
+local C = {Bg = Color3.fromRGB(22, 22, 27), Inp = Color3.fromRGB(30, 30, 36), Purp = Color3.fromRGB(155, 65, 255), Sub = Color3.fromRGB(52, 52, 62), Wht = Color3.fromRGB(240, 240, 245), DGrn = Color3.fromRGB(18, 52, 34), BGrn = Color3.fromRGB(40, 195, 105), DRed = Color3.fromRGB(72, 22, 26), SRed = Color3.fromRGB(230, 70, 75), Blu = Color3.fromRGB(25, 135, 220), SBlu = Color3.fromRGB(75, 180, 255), FPurp = Color3.fromRGB(108, 42, 215), SPurp = Color3.fromRGB(165, 95, 255)}
+
+local function mk(c, p, t) local o = Instance.new(c) if t then for k, v in pairs(t) do o[k] = v end end o.Parent = p return o end
+local function style(o, r, c) mk("UICorner", o, {CornerRadius = UDim.new(0, r)}) if c then mk("UIStroke", o, {Color = c, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}) end end
+
+local Gui = mk("ScreenGui", PG, {Name = "SaturnUI", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 999})
+local Main = mk("Frame", Gui, {Size = UDim2.new(0, 265, 0, 460), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.Bg, BorderSizePixel = 0, Active = true})
+style(Main, 12, C.Purp)
+mk("UIScale", Main, {Scale = 0.85})
+
+local Top = mk("Frame", Main, {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Active = true})
+mk("TextLabel", Top, {Size = UDim2.new(1, -64, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = "saturnsecho", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Active = false})
+local MinBtn = mk("TextButton", Top, {Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -58, 0, 5), BackgroundColor3 = C.Inp, Text = "—", TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12})
+style(MinBtn, 6, C.Purp)
+local CB = mk("TextButton", Top, {Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(1, -30, 0, 5), BackgroundColor3 = C.DRed, Text = "X", TextColor3 = C.SRed, Font = Enum.Font.GothamBold, TextSize = 12})
+style(CB, 6, C.SRed)
+local OpenBtn = mk("TextButton", Gui, {Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(0, 12, 0.5, -22), BackgroundColor3 = C.Bg, Text = "S", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 18, Visible = false})
+style(OpenBtn, 22, C.Purp)
+MinBtn.MouseButton1Click:Connect(function() Main.Visible = false; OpenBtn.Visible = true end)
+OpenBtn.MouseButton1Click:Connect(function() Main.Visible = true; OpenBtn.Visible = false end)
+CB.MouseButton1Click:Connect(function() Gui:Destroy() end)
+
+local drag, dStart, sPos
+Top.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = true; dStart = i.Position; sPos = Main.Position; i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false end end) end end)
+Top.InputChanged:Connect(function(i) if drag and dStart and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then local d = i.Position - dStart Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end end)
+
+local TB = mk("Frame", Main, {Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 6, 0, 34), BackgroundTransparency = 1})
+mk("UIListLayout", TB, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3)})
+local Pg, Tb = {}, {}
+local function st(n) for k, p in pairs(Pg) do p.Visible = (k == n) end for k, t in pairs(Tb) do t.Color = (k == n) and C.Purp or C.Sub end end
+for i, n in ipairs({"Трейд", "Питомцы", "Players", "Чат"}) do
+    local b = mk("TextButton", TB, {Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = C.Inp, Text = n, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10})
+    Tb[n] = style(b, 6, i == 1 and C.Purp or C.Sub)
+    local sc = mk("ScrollingFrame", Main, {Size = UDim2.new(1, -14, 1, -68), Position = UDim2.new(0, 7, 0, 64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.Purp, AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = (i == 1)})
+    mk("UIListLayout", sc, {HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6)})
+    Pg[n] = sc
+    b.MouseButton1Click:Connect(function() st(n) end)
+end
+
+local F = require(RS:WaitForChild("Fsys"))
+local l = F.load
+local UI, CD, TU, IDB = l("UIManager"), l("ClientData"), l("TableUtil"), l("InventoryDB")
+local TA, BA, DA, HA = UI.apps.TradeApp, UI.apps.BackpackApp, UI.apps.DialogApp, UI.apps.HintApp
+
+local function SP(n) CFG.Partner = n ~= "" and n or "singboo1"; local ok, u = pcall(function() return Players:GetUserIdFromNameAsync(CFG.Partner) end); CFG.ID = (ok and u) or 12345 end
+local function FP(q) for i, p in pairs(IDB.pets or {}) do if p.name and p.name:lower():find(q:lower(), 1, true) then return i, p end end end
+local function AO(it) if not ST.Active or not ST.Trade or #ST.Trade.recipient_offer.items >= 18 then return end table.insert(ST.Trade.recipient_offer.items, TU.deep_copy(it)); ST.Trade.offer_version = ST.Trade.offer_version + 1; TA:_overwrite_local_trade_state(ST.Trade) end
+local function BI() local pM = {}; for i = 1, 20 do local pn = (i % 2 == 0) and HP[math.random(1, #HP)] or MP[math.random(1, #MP)]; local id = FP(pn); if id then local u = "P_" .. HS:GenerateGUID(false); pM[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end end ST.Inv = {pets = pM, food = {}, toys = {}, gifts = {}, transport = {}}; return ST.Inv end
+
+local RC = l("RouterClient"); local oG = RC.get
+RC.get = function(ep)
+    if ST.Active and type(ep) == "string" then
+        local lo = ep:lower()
+        if lo:find("view") or lo:find("inventory") then return {InvokeServer = function() local inv = ST.Inv or BI(); if TA.partner_inventory_pane then pcall(function() TA.partner_inventory_pane:set_inventory(inv) end) end return true, inv end, FireServer = function() local inv = ST.Inv or BI(); if TA.partner_inventory_pane then pcall(function() TA.partner_inventory_pane:set_inventory(inv) end) end end} end
+        if lo:find("suggest") or lo:find("request_item") then return {InvokeServer = function(_, i) if type(i) == "table" then AO(i) end return true end, FireServer = function(_, i) if type(i) == "table" then AO(i) end end} end
+    end
+    return oG(ep)
+end
+
+local function STrade()
+    if ST.Active then TA._decline_trade(TA) task.wait(0.2) end
+    SP(CFG.Partner); BI()
+    task.spawn(function()
+        local ok, res = pcall(function() return DA:dialog({text = CFG.Partner .. " sent you a trade request", left = "Decline", right = "Accept"}) end)
+        if ok and res == "Accept" then
+            ST.Active = true; ST.Trade = {trade_id = "M_" .. tick(), sender = LP, recipient = {Name = CFG.Partner, UserId = CFG.ID, ClassName = "Player"}, sender_offer = {items = {}, player_name = LP.Name, negotiated = false, confirmed = false}, recipient_offer = {items = {}, player_name = CFG.Partner, negotiated = false, confirmed = false}, current_stage = "negotiation", offer_version = 1, busy_indicators = {}, subscriber_count = 1}
+            TA:_overwrite_local_trade_state(ST.Trade); UI.set_app_visibility("TradeApp", true)
+            task.wait(0.05); pcall(function() TA:refresh_all() end); pcall(function() TA:_render_message_in_trade_chat(nil, "You are trading with " .. CFG.Partner .. ". Be careful!", true, true) end)
+        end
+    end)
+end
+
+for k, v in pairs(TA) do if type(v) == "function" then ST.Orig[k] = v end end
+TA._get_local_trade_state = function(s) if ST.Active and ST.Trade then return ST.Trade end return ST.Orig._get_local_trade_state(s) end
+TA._get_my_player = function(s) if ST.Active then return LP end return ST.Orig._get_my_player(s) end
+TA._get_partner = function(s) if ST.Active and ST.Trade then return ST.Trade.recipient end return ST.Orig._get_partner(s) end
+TA._get_my_offer = function(s) if ST.Active and ST.Trade then return ST.Trade.sender_offer, "sender_offer" end return ST.Orig._get_my_offer(s) end
+TA._get_partner_offer = function(s) if ST.Active and ST.Trade then return ST.Trade.recipient_offer, "recipient_offer" end return ST.Orig._get_partner_offer(s) end
+TA._overwrite_local_trade_state = function(s, t) if ST.Active then ST.Trade = t; s.local_trade_state = t; if s.refresh_all then pcall(function() s:refresh_all() end) end else return ST.Orig._overwrite_local_trade_state(s, t) end end
+TA._decline_trade = function(s) if ST.Active then ST.Active = false; ST.Trade = nil; UI.set_app_visibility("TradeApp", false) else return ST.Orig._decline_trade(s) end end
+TA._on_accept_pressed = function(s) if not ST.Active then return ST.Orig._on_accept_pressed(s) end ST.Trade.current_stage = "confirmation"; ST.Trade.offer_version = ST.Trade.offer_version + 1; TA:_overwrite_local_trade_state(ST.Trade) end
+
+local function AI(p, lt, cb) local r = mk("Frame", p, {Size = UDim2.new(1, -4, 0, 40), BackgroundTransparency = 1}) mk("TextLabel", r, {Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = lt, TextColor3 = Color3.fromRGB(165, 165, 175), Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}) local b = mk("TextBox", r, {Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 0, 15), BackgroundColor3 = C.Inp, Text = "", TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11, ClearTextOnFocus = false}) style(b, 6, C.Sub); b:GetPropertyChangedSignal("Text"):Connect(function() cb(b.Text) end); return b end
+local function AB(p, t, bg, cb) local b = mk("TextButton", p, {Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = bg, Text = t, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 11}) style(b, 8, C.Sub); b.MouseButton1Click:Connect(cb); return b end
+local function AD(p, t1, b1, c1, t2, b2, c2) local r = mk("Frame", p, {Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1}) local bt1 = mk("TextButton", r, {Size = UDim2.new(0.5, -2, 1, 0), BackgroundColor3 = b1, Text = t1, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10}) local bt2 = mk("TextButton", r, {Size = UDim2.new(0.5, -2, 1, 0), Position = UDim2.new(0.5, 2, 0, 0), BackgroundColor3 = b2, Text = t2, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 10}) style(bt1, 8, C.Sub); style(bt2, 8, C.Sub); bt1.MouseButton1Click:Connect(c1); bt2.MouseButton1Click:Connect(c2) end
+
+local P1 = Pg["Трейд"]
+local pBox = AI(P1, "Partner", function(t) SP(t) end)
+AB(P1, "Start Trade", C.DGrn, STrade)
+AB(P1, "View Inv", C.Blu, function() if ST.Active then local ok, pick = pcall(function() return BA:pick_item({custom_inventory = ST.Inv or BI(), allow_callback = function() return true end}) end) if ok and pick and ST.Active then AO(pick) end end end)
+AD(P1, "Partner Accept", C.DGrn, function() if ST.Active then ST.Trade.recipient_offer.negotiated = true; ST.Trade.recipient_offer.confirmed = true; TA:_overwrite_local_trade_state(ST.Trade) end end, "Decline", C.DRed, function() TA._decline_trade(TA) end)
+AB(P1, "Cancel Trade", C.DRed, function() TA._decline_trade(TA) end)
+
+local P2 = Pg["Питомцы"]
+AI(P2, "Pet Name", function(t) ST.PetQ = t end)
+local fr = mk("Frame", P2, {Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1})
+mk("UIListLayout", fr, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4)})
+for _, dt in ipairs({{"M", C.Purp}, {"N", C.BGrn}, {"F", C.Blu}, {"R", C.SRed}}) do local k, cl = unpack(dt) local b = mk("TextButton", fr, {Size = UDim2.new(0.25, -2, 1, 0), BackgroundColor3 = Color3.fromRGB(12, 12, 15), Text = k, TextColor3 = C.Wht, Font = Enum.Font.GothamBold, TextSize = 12}) style(b, 8, cl) b.MouseButton1Click:Connect(function() ST.Flags[k] = not ST.Flags[k] b.BackgroundColor3 = ST.Flags[k] and cl or Color3.fromRGB(12, 12, 15) end) end
+AD(P2, "Добавить", C.Blu, function() local id = FP(ST.PetQ or "Bat Dragon") if id and ST.Active then AO({category = "pets", kind = id, unique = HS:GenerateGUID(), properties = {age = 6}}) end end, "Удалить", C.DRed, function() if ST.Active and #ST.Trade.recipient_offer.items > 0 then table.remove(ST.Trade.recipient_offer.items) TA:_overwrite_local_trade_state(ST.Trade) end end)
+AB(P2, "Спавн в инвентарь", C.FPurp, function() local id = FP(ST.PetQ or "Bat Dragon") if id then local u = HS:GenerateGUID(false); pcall(function() setthreadidentity(2) end); local inv = CD.get("inventory"); if inv and inv.pets then inv.pets[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end; pcall(function() setthreadidentity(8) end); pcall(function() BA:refresh_rendered_items() end) end end)
+AB(P2, "Add High Tier INV", C.DGrn, function() for _, pn in ipairs(HP) do local id = FP(pn) if id then local u = HS:GenerateGUID(false); pcall(function() setthreadidentity(2) end); local inv = CD.get("inventory"); if inv and inv.pets then inv.pets[u] = {unique = u, category = "pets", id = id, kind = id, properties = {age = 6}} end; pcall(function() setthreadidentity(8) end) end end pcall(function() BA:refresh_rendered_items() end) end)
+
+local P3 = Pg["Players"]
+local function RB() for _, ch in ipairs(P3:GetChildren()) do if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end mk("TextLabel", P3, {Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Сервер —", TextColor3 = C.BGrn, Font = Enum.Font.GothamBold, TextSize = 10}) for _, pl in ipairs(Players:GetPlayers()) do if pl ~= LP then AB(P3, pl.Name, C.Inp, function() SP(pl.Name); pBox.Text = pl.Name; st("Трейд") end) end end mk("TextLabel", P3, {Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "— Рандом —", TextColor3 = C.Purp, Font = Enum.Font.GothamBold, TextSize = 10}) for _, n in ipairs(NICKS) do AB(P3, n, C.Inp, function() SP(n); pBox.Text = n; st("Трейд") end) end end
+RB(); Players.PlayerAdded:Connect(RB); Players.PlayerRemoving:Connect(RB)
+
+local P4 = Pg["Чат"]
+AD(P4, "React (1x)", C.FPurp, function() if ST.Active then pcall(function() TA.spectate_reaction_player:play_reaction("rbxassetid://6987020810") end) end end, "Spam (5x)", C.Blu, function() if ST.Active then task.spawn(function() for i = 1, 5 do pcall(function() TA.spectate_reaction_player:play_reaction("rbxassetid://6987020810") end) task.wait(0.2) end end) end end)
+AB(P4, "Chat: Let's trade!", C.Inp, function() if ST.Active then pcall(function() TA:_render_message_in_trade_chat({Name = CFG.Partner, UserId = CFG.ID}, "Let's trade!", true) end) end end)
