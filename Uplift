@@ -228,7 +228,6 @@ local function findPetByName(q)
     return nil, nil
 end
 
--- ДОБАВЛЕНА ФУНКЦИЯ, КОТОРОЙ НЕ ХВАТАЛО
 local function buildFakeProfileData(targetUserId)
     local showcasePets = {}
     local inv = STATE.PartnerInv or buildPartnerInventory()
@@ -440,39 +439,25 @@ RouterClient.get = function(ep)
         return { FireServer = function() if STATE.MountedPet then dismountPet(); return true end return origRouterGet(ep):FireServer() end }
     end
 
+    -- ИСПРАВЛЕННЫЙ ПЕРЕХВАТ ПРОФИЛЯ И ИНВЕНТАРЯ
     if STATE.Active and type(ep) == "string" then
         local low = ep:lower()
-        if ep:find("PlayerProfileAPI/") and (low:find("fetch") or low:find("get")) then
-            return {
-                InvokeServer = function(_, uid, ...)
-                    local targetId = (type(uid) == "number" and uid) or (type(uid) == "table" and uid.UserId) or CONFIG.PartnerId
-                    if targetId == LocalPlayer.UserId then return origRouterGet(ep):InvokeServer(uid, ...) end
-                    local ok, realProf = pcall(function() return origRouterGet(ep):InvokeServer(targetId, ...) end)
-                    if ok and type(realProf) == "table" then
-                        realProf.is_profile_private = false
-                        return realProf
-                    end
-                    return buildFakeProfileData(targetId)
-                end
-            }
-        elseif ep:find("TradeAPI/") or ep:find("PlayerProfileAPI/") then
-            if low:find("view") or low:find("inventory") or low:find("permission") or low:find("backpack") then
+        if low:find("playerprofile") or low:find("tradeapi") then
+            if low:find("fetch") or low:find("get") or low:find("view") or low:find("inventory") or low:find("permission") then
                 return {
-                    InvokeServer = function()
-                        local inv = STATE.PartnerInv or buildPartnerInventory()
-                        pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
-                        if TradeApp.partner_inventory_pane and TradeApp.partner_inventory_pane.set_inventory then
-                            pcall(function() TradeApp.partner_inventory_pane:set_inventory(inv) end)
-                        end
-                        return true, inv
-                    end,
-                    FireServer = function()
-                        local inv = STATE.PartnerInv or buildPartnerInventory()
-                        pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
-                        if TradeApp.partner_inventory_pane and TradeApp.partner_inventory_pane.set_inventory then
-                            pcall(function() TradeApp.partner_inventory_pane:set_inventory(inv) end)
-                        elseif _G._openPartnerInvViewer then
-                            task.spawn(_G._openPartnerInvViewer)
+                    InvokeServer = function(_, targetUid, ...)
+                        if low:find("inventory") or low:find("view") then
+                            local inv = STATE.PartnerInv or buildPartnerInventory()
+                            pcall(function() TradeApp:_render_message_in_trade_chat(nil, CONFIG.PartnerName .. " allowed you to view their inventory!", true) end)
+                            return true, inv
+                        else
+                            local fakeProf = buildFakeProfileData(targetUid or CONFIG.PartnerId)
+                            pcall(function() 
+                                if PlayerProfileApp and PlayerProfileApp.open_player_profile_for_user_id then
+                                    UIManager.set_app_visibility("PlayerProfileApp", true)
+                                end
+                            end)
+                            return fakeProf
                         end
                     end
                 }
@@ -481,9 +466,6 @@ RouterClient.get = function(ep)
                     InvokeServer = function(_, item)
                         if type(item) == "table" then addItemDirectlyToPartnerOffer(item) end
                         return true
-                    end,
-                    FireServer = function(_, item)
-                        if type(item) == "table" then addItemDirectlyToPartnerOffer(item) end
                     end
                 }
             end
