@@ -228,6 +228,33 @@ local function findPetByName(q)
     return nil, nil
 end
 
+-- ДОБАВЛЕНА ФУНКЦИЯ, КОТОРОЙ НЕ ХВАТАЛО
+local function buildFakeProfileData(targetUserId)
+    local showcasePets = {}
+    local inv = STATE.PartnerInv or buildPartnerInventory()
+    local c = 0
+    for uid, item in pairs(inv.pets or {}) do
+        c = c + 1
+        showcasePets[uid] = TableUtil.deep_copy(item)
+        if c >= 6 then break end
+    end
+    return {
+        user_id = targetUserId or CONFIG.PartnerId,
+        player_name = CONFIG.PartnerName,
+        display_name = CONFIG.PartnerName,
+        about_me = "Trading High Tiers only! ✨",
+        is_profile_private = false,
+        pages = {
+            {
+                page_index = 1,
+                widgets = {
+                    { widget_type = "pet_collection", title = "Dream & Best Pets", items = showcasePets }
+                }
+            }
+        }
+    }
+end
+
 local function applyNeonVisuals(model, kindId, props, uid)
     if not PetRigs then return end
     local petDb = InventoryDB.pets and InventoryDB.pets[kindId]
@@ -386,32 +413,6 @@ local function mountPet(uid, pState)
     end
     if char:FindFirstChild("Humanoid") then char.Humanoid.Sit = true end
     ClientData.predict("state_manager", { states = {{ id = pState }}, is_sitting = true })
-end
-
-local function buildFakeProfileData(targetUserId)
-    local showcasePets = {}
-    local inv = STATE.PartnerInv or buildPartnerInventory()
-    local c = 0
-    for uid, item in pairs(inv.pets or {}) do
-        c = c + 1
-        showcasePets[uid] = TableUtil.deep_copy(item)
-        if c >= 6 then break end
-    end
-    return {
-        user_id = targetUserId or CONFIG.PartnerId,
-        player_name = CONFIG.PartnerName,
-        display_name = CONFIG.PartnerName,
-        about_me = "Trading High Tiers only! ✨",
-        is_profile_private = false,
-        pages = {
-            {
-                page_index = 1,
-                widgets = {
-                    { widget_type = "pet_collection", title = "Dream & Best Pets", items = showcasePets }
-                }
-            }
-        }
-    }
 end
 
 RouterClient.get = function(ep)
